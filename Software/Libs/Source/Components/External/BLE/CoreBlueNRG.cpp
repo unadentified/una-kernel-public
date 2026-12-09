@@ -201,6 +201,22 @@ bool CoreBlueNRG::enable()
     }
     LOG_INFO("Version: HW %X, FW %X\n", hwVersion, fwVersion);
 
+    // Coprocessor firmware/stack version. One read-only ACI in the existing
+    // enable sequence, before the TX-power/config reads: no reordering, no
+    // behaviour change. The firmware version is the number that decides whether
+    // the controller passes HCI data at all (>= 3.4.0), so it is logged here
+    // rather than left as guesswork when a scan session delivers nothing.
+    if (readCoprocessorVersion()) {
+        char coprocessorText[32] {};
+        mCoprocessorVersion.format(coprocessorText, sizeof(coprocessorText));
+        LOG_INFO("BlueNRG coprocessor: fw %s\n", coprocessorText);
+        if (!mCoprocessorVersion.providesHciData()) {
+            LOG_WARNING("BlueNRG fw older than 3.4.0: scans start but deliver no HCI data\n");
+        }
+    } else {
+        LOG_WARNING("BlueNRG coprocessor: firmware version unreadable\n");
+    }
+
     // Set the TX power. Can be from 0 to 7 (7 = 8.0 dBm - default)
     status = una_ble_hal_set_tx_power_level(1, 7);
     if (status != UNA_BLE_STATUS_SUCCESS) {
@@ -548,37 +564,6 @@ bool CoreBlueNRG::getVersion(uint8_t &hwVersion, uint16_t &fwVersion)
 {
     una_ble_status status { };
 
-#if 0 // Print detailed FW info
-    uint8_t  DTM_version_major, DTM_version_minor, DTM_version_patch, DTM_variant;
-    uint16_t DTM_Build_Number;
-    uint8_t  BTLE_Stack_version_major, BTLE_Stack_version_minor, BTLE_Stack_version_patch,
-             BTLE_Stack_development;
-    uint16_t BTLE_Stack_variant, BTLE_Stack_Build_Number;
-    uint8_t  BTLE_sv_patch, DTM_v_patch;
-    const uint8_t alphabet[] =
-            { ' ', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z' };
-
-    status = una_ble_hal_get_firmware_details(&DTM_version_major, &DTM_version_minor,
-                                          &DTM_version_patch, &DTM_variant, &DTM_Build_Number,
-                                          &BTLE_Stack_version_major, &BTLE_Stack_version_minor,
-                                          &BTLE_Stack_version_patch, &BTLE_Stack_development,
-                                          &BTLE_Stack_variant, &BTLE_Stack_Build_Number);
-
-    BTLE_sv_patch = alphabet[BTLE_Stack_version_patch];
-    DTM_v_patch = alphabet[DTM_version_patch];
-
-    LOG_DEBUG("  BlueNRG-2 FW v%d.%d%c\n",
-            BTLE_Stack_version_major, BTLE_Stack_version_minor, BTLE_sv_patch);
-
-    LOG_DEBUG("  BTLE_Stack: dev %d, var 0x%02X, build %d\n",
-            BTLE_Stack_development, BTLE_Stack_variant, BTLE_Stack_Build_Number);
-
-    LOG_DEBUG("  DTM %s v%d.%d%c, buid %d\n",
-            DTM_variant == 0x01 ? "UART" : (DTM_variant == 0x02 ? "SPI" : "unknown"),
-            DTM_version_major, DTM_version_minor, DTM_v_patch, DTM_Build_Number);
-
-#endif
-
     uint8_t hciVersion = 0;
     uint8_t lmpPalVersion = 0;
     uint16_t hciRevision = 0;
@@ -596,6 +581,45 @@ bool CoreBlueNRG::getVersion(uint8_t &hwVersion, uint16_t &fwVersion)
     }
 
     return status == UNA_BLE_STATUS_SUCCESS;
+}
+
+bool CoreBlueNRG::readCoprocessorVersion()
+{
+    uint8_t  fwMajor = 0;
+    uint8_t  fwMinor = 0;
+    uint8_t  fwPatch = 0;
+    uint8_t  fwVariant = 0;
+    uint16_t fwBuild = 0;
+    uint8_t  stackMajor = 0;
+    uint8_t  stackMinor = 0;
+    uint8_t  stackPatch = 0;
+    uint8_t  stackDevelopment = 0;
+    uint16_t stackVariant = 0;
+    uint16_t stackBuild = 0;
+
+    const una_ble_status status = una_ble_hal_get_firmware_details(
+            &fwMajor, &fwMinor, &fwPatch, &fwVariant, &fwBuild,
+            &stackMajor, &stackMinor, &stackPatch, &stackDevelopment,
+            &stackVariant, &stackBuild);
+
+    CoprocessorVersion version;
+    if (status == UNA_BLE_STATUS_SUCCESS) {
+        version.firmwareMajor = fwMajor;
+        version.firmwareMinor = fwMinor;
+        version.firmwarePatch = fwPatch;
+        version.firmwareVariant = fwVariant;
+        version.firmwareBuild = fwBuild;
+        version.stackMajor = stackMajor;
+        version.stackMinor = stackMinor;
+        version.stackPatch = stackPatch;
+        version.stackDevelopment = stackDevelopment;
+        version.stackVariant = stackVariant;
+        version.stackBuild = stackBuild;
+        version.valid = true;
+    }
+
+    mCoprocessorVersion = version;
+    return version.valid;
 }
 
 bool CoreBlueNRG::waitForBoot()

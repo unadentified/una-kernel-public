@@ -152,6 +152,16 @@ public:
     bool getVersion(uint8_t &hwVersion, uint16_t &fwVersion);
 
     /**
+     * @brief   Coprocessor firmware/stack version, read once at enable().
+     * @retval  The cached version; 'valid' is false if it could not be read or
+     *          the chip has not been enabled yet.
+     * @note    Read-only: enable() is the only writer. The firmware version
+     *          decides whether the controller passes HCI data at all (>= 3.4.0),
+     *          which is why it is logged there rather than on demand.
+     */
+    const CoprocessorVersion &getCoprocessorVersion() const { return mCoprocessorVersion; }
+
+    /**
      * @brief   Handler notified when the BlueNRG-2 coprocessor resets itself
      *          spontaneously (firmware watchdog, lockup, brownout, crash, ECC).
      * @note    onReset() runs in the BlueNRG event-processing thread with the
@@ -231,6 +241,17 @@ private:
 
     bool mRtosInitialized { };
     bool mEnabled {};
+
+    // Coprocessor firmware/stack version, read once in enable() (one extra ACI
+    // 0xFC01 there, before the TX-power/config reads: no reordering, and it is
+    // what decides whether the controller passes HCI data at all).
+    CoprocessorVersion mCoprocessorVersion {};
+
+    /**
+     * @brief   Read and cache the coprocessor firmware/stack version.
+     * @retval  'true' if the version was read. Fills mCoprocessorVersion.
+     */
+    bool readCoprocessorVersion();
 
     // Notified when the coprocessor resets spontaneously (see ResetHandler).
     ResetHandler *mpResetHandler { nullptr };
