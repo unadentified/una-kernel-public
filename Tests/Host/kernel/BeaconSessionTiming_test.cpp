@@ -14,10 +14,27 @@
 
 namespace {
 
+using Ble::beaconSessionExpired;
 using Ble::boundBeaconDelay;
 using Ble::isBeaconDurationSupported;
 using Ble::kMaxBeaconDurationMs;
 using Ble::kMinBeaconTimerMs;
+
+TEST(BeaconSessionTiming, BoundedSessionExpiresAtItsDeadline)
+{
+    // A session with no sightings still ends: expiry depends only on the
+    // deadline, so the app gets EVENT_SCAN_ENDED instead of waiting forever.
+    EXPECT_FALSE(beaconSessionExpired(0u, 0u));        // unbounded
+    EXPECT_FALSE(beaconSessionExpired(999u, 1000u));   // not yet
+    EXPECT_TRUE(beaconSessionExpired(1000u, 1000u));   // at the deadline
+    EXPECT_TRUE(beaconSessionExpired(1001u, 1000u));   // past it
+}
+
+TEST(BeaconSessionTiming, ExpiryHandlesTickWrap)
+{
+    EXPECT_TRUE(beaconSessionExpired(0x00000100u, 0xFFFFFF00u));
+    EXPECT_FALSE(beaconSessionExpired(0xFFFFFEFFu, 0xFFFFFF00u));
+}
 
 TEST(BeaconSessionTiming, DurationFitsSignedDeadline)
 {

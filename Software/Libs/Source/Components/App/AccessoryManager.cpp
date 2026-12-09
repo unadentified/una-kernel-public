@@ -240,6 +240,7 @@ bool AccessoryManager::startScanSession(uint32_t ownerPid, uint32_t durationMs,
         }
         mScanActive = true;
         mScanOwnerPid = ownerPid;
+        mSightingCount = 0;   // a new session starts with nothing seen
     }
 
     if (!central->startBeaconScan(this, params)) {
@@ -294,10 +295,17 @@ void AccessoryManager::onBeaconSighting(
 {
     // Runs on the BLE/timer thread; the Backend event queue is how the message
     // reaches the app, exactly like the accessory status bridge.
-    if (mScanOwnerPid == 0) {
+    //
+    // Held across delivery so a session end cannot capture the count between a
+    // successful send and its increment: every sighting the app received is
+    // counted before EVENT_SCAN_ENDED is built.
+    OS::MutexCS cs(mMutex);
+
+    const uint32_t ownerPid = mScanOwnerPid;
+    if (ownerPid == 0) {
         return;
     }
-    App::Application *app = App::Manager::GetInstance().findByPID(mScanOwnerPid);
+    App::Application *app = App::Manager::GetInstance().findByPID(ownerPid);
     if (app == nullptr) {
         return;  // owner app has gone
     }
@@ -313,16 +321,25 @@ void AccessoryManager::onBeaconSighting(
     if (sighting.advLen != 0) {
         memcpy(msg->adv, sighting.adv, sighting.advLen);
     }
-    app->sendToService(msg);
+    const bool sent = app->sendToService(msg);
     mm.releaseMessage(msg);
+
+    // Count only what the app actually received, so the end event's count is a
+    // statement about the app's view of the session.
+    if (sent && mSightingCount < 0xFFFFu) {
+        ++mSightingCount;
+    }
 }
 
 void AccessoryManager::onBeaconScanEnded(uint8_t reason)
 {
     uint32_t ownerPid = 0;
+    uint16_t sightings = 0;
     {
         OS::MutexCS cs(mMutex);
         ownerPid = mScanOwnerPid;
+        sightings = mSightingCount;
+        mSightingCount = 0;
         mScanActive   = false;
         mScanOwnerPid = 0;
     }
@@ -335,14 +352,14 @@ void AccessoryManager::onBeaconScanEnded(uint8_t reason)
     // try it once more, and only then replace it (the queue is evidently stuck
     // for that app).
     if (mScanEndPid != 0 && mScanEndPid != ownerPid) {
-        if (!sendScanEnded(mScanEndPid, mScanEndReason)) {
+        if (!sendScanEnded(mScanEndPid, mScanEndReason, mScanEndSightings)) {
             LOG_WARNING("scan-end event for 0x%08lX replaced while undelivered\n",
                     static_cast<unsigned long>(mScanEndPid));
         }
         mScanEndPid = 0;
     }
 
-    if (sendScanEnded(ownerPid, reason)) {
+    if (sendScanEnded(ownerPid, reason, sightings)) {
         if (mScanEndPid == ownerPid) {
             mScanEndPid = 0;
         }
@@ -354,13 +371,15 @@ void AccessoryManager::onBeaconScanEnded(uint8_t reason)
     // or it waits forever for a radio it no longer owns.
     mScanEndPid = ownerPid;
     mScanEndReason = reason;
+    mScanEndSightings = sightings;
     mScanEndRetries = 0;
     LOG_WARNING("scan-end event refused by 0x%08lX; retrying\n",
             static_cast<unsigned long>(ownerPid));
     mScanEndTimer.start(kScanEndRetryMs);
 }
 
-bool AccessoryManager::sendScanEnded(uint32_t pid, uint8_t reason)
+bool AccessoryManager::sendScanEnded(uint32_t pid, uint8_t reason,
+        uint16_t sightings)
 {
     App::Application *app = App::Manager::GetInstance().findByPID(pid);
     if (app == nullptr) {
@@ -372,6 +391,7 @@ bool AccessoryManager::sendScanEnded(uint32_t pid, uint8_t reason)
         return false;
     }
     msg->reason = reason;
+    msg->sightings = sightings;
     const bool sent = app->sendToService(msg);
     mm.releaseMessage(msg);
     return sent;
@@ -385,7 +405,7 @@ void AccessoryManager::scanEndTimCallback(void *arg)
     if (pid == 0) {
         return;
     }
-    if (sendScanEnded(pid, mScanEndReason)) {
+    if (sendScanEnded(pid, mScanEndReason, mScanEndSightings)) {
         mScanEndPid = 0;
         return;
     }

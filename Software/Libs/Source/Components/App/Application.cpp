@@ -1996,7 +1996,8 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
             // service PID, and whole-app teardown only passes srvPID to
             // onAppStopped(). A GUI-started session would outlive its owner and
             // hold the radio against every later session and acquisition.
-            if (msg->getProcessId() != mInfo.srvPID) {
+            if (!SDK::Message::Scanner::isScanSessionRequester(
+                    msg->getProcessId(), mInfo.srvPID)) {
                 LOG_WARNING("[%s] scan session must come from the service "
                             "(PID 0x%08X, not 0x%08X)\n",
                         mInfo.name, mInfo.srvPID, msg->getProcessId());
@@ -2017,7 +2018,8 @@ void AppInstance::slMsgHandler(SDK::MessageBase* msg)
         } break;
 
         case SDK::Message::Scanner::REQUEST_SCAN_STOP: {
-            if (msg->getProcessId() != mInfo.srvPID) {
+            if (!SDK::Message::Scanner::isScanSessionRequester(
+                    msg->getProcessId(), mInfo.srvPID)) {
                 LOG_WARNING("[%s] scan stop must come from the service "
                             "(PID 0x%08X, not 0x%08X)\n",
                         mInfo.name, mInfo.srvPID, msg->getProcessId());

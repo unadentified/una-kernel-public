@@ -409,8 +409,7 @@ bool AccessoryCentral::beginScan()
 {
     // An app scan session is bounded; end it at its deadline rather than
     // starting another burst. Signed difference so the 32-bit tick wrap is safe.
-    if (mBeacon && mBeaconDeadlineMs != 0 &&
-            static_cast<int32_t>(OS::GetTimeMs() - mBeaconDeadlineMs) >= 0) {
+    if (mBeacon && beaconSessionExpired(OS::GetTimeMs(), mBeaconDeadlineMs)) {
         stopBeaconScan(BeaconEnd::Elapsed);
         return false;
     }
@@ -531,8 +530,7 @@ void AccessoryCentral::timCallback(void *arg)
                 // for the requested gap and run another burst (a fresh
                 // discovery procedure re-arms the duplicate filter, so a
                 // stationary beacon is re-sighted).
-                if (mBeaconDeadlineMs != 0 &&
-                        static_cast<int32_t>(OS::GetTimeMs() - mBeaconDeadlineMs) >= 0) {
+                if (beaconSessionExpired(OS::GetTimeMs(), mBeaconDeadlineMs)) {
                     stopBeaconScan(BeaconEnd::Elapsed);
                     break;
                 }

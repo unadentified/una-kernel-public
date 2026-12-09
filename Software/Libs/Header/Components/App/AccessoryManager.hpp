@@ -137,7 +137,7 @@ private:
     /// Allocate + send the one EVENT_SCAN_ENDED for @p pid. 'false' means the
     /// service queue (or the pool) refused it and delivery must be retried;
     /// 'true' means delivered, or the owner app is already gone.
-    bool sendScanEnded(uint32_t pid, uint8_t reason);
+    bool sendScanEnded(uint32_t pid, uint8_t reason, uint16_t sightings);
 
     /// Retry a refused EVENT_SCAN_ENDED. Runs on the RTOS timer task.
     void scanEndTimCallback(void *arg);
@@ -162,8 +162,14 @@ private:
     static constexpr uint8_t  kScanEndRetryMax = 50;   // ~5 s
     uint32_t mScanEndPid { 0 };
     uint8_t  mScanEndReason { 0 };
+    uint16_t mScanEndSightings { 0 };
     uint8_t  mScanEndRetries { 0 };
     OS::Timer<AccessoryManager> mScanEndTimer { };
+
+    // Sightings delivered to the app in the current session. Reported in
+    // EVENT_SCAN_ENDED so a session that saw nothing ends visibly with 0
+    // rather than looking like a session still waiting for a sighting.
+    uint16_t mSightingCount { 0 };
 };
 
 } /* namespace App */

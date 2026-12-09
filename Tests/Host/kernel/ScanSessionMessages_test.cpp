@@ -81,6 +81,39 @@ TEST(ScanSessionMessages, EndedDefaultsToStopped)
     EventScanEnded evt;
     EXPECT_EQ(evt.getType(), EVENT_SCAN_ENDED);
     EXPECT_EQ(evt.reason, static_cast<uint8_t>(EndReason::STOPPED));
+    EXPECT_EQ(evt.sightings, 0u);
+}
+
+TEST(ScanSessionMessages, EndedMakesAZeroSightingSessionExplicit)
+{
+    // The firmware may deliver no advertising report at all (no beacon in
+    // range, or the controller's discoverable filter dropped it). The session
+    // still ends at its deadline; the app must be able to see that it ended
+    // with nothing seen, rather than waiting for a sighting that never comes.
+    EventScanEnded evt;
+    evt.reason = static_cast<uint8_t>(EndReason::ELAPSED);
+    evt.sightings = 0;
+
+    EXPECT_EQ(evt.reason, static_cast<uint8_t>(EndReason::ELAPSED));
+    EXPECT_EQ(evt.sightings, 0u);
+
+    evt.sightings = 7;
+    EXPECT_EQ(evt.sightings, 7u);
+}
+
+TEST(ScanSessionMessages, OnlyTheServicePidMayRequestOrStopAScan)
+{
+    constexpr uint32_t kSrv = 0x11110000u;
+    constexpr uint32_t kGui = 0x22220000u;
+
+    EXPECT_TRUE(isScanSessionRequester(kSrv, kSrv));
+    // The GUI and any other process are refused: the radio is a shared
+    // resource whose teardown only tracks the service PID.
+    EXPECT_FALSE(isScanSessionRequester(kGui, kSrv));
+    EXPECT_FALSE(isScanSessionRequester(0u, kSrv));
+    EXPECT_FALSE(isScanSessionRequester(kSrv, kGui));
+    EXPECT_FALSE(isScanSessionRequester(0u, 0u));   // never treat an
+                                                    // unset owner as allowed
 }
 
 TEST(ScanSessionMessages, PayloadSizesAreStable)

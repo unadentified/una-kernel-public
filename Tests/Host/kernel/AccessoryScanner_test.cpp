@@ -537,6 +537,26 @@ TEST(AccessoryScanner, AcceptAllReportsAnIBeaconWithNoServiceUuid)
             << "the raw AD must be handed over verbatim";
 }
 
+TEST(AccessoryScanner, AcceptAllBurstWithNoReportsProducesNoSightings)
+{
+    // The firmware may deliver no advertising report at all (no beacon in
+    // range). A complete burst must then produce zero matches, not a phantom
+    // one, so the session's end can report sightings == 0 and the app knows
+    // nothing was seen.
+    MockScanOps ops;
+    AccessoryScanner s(ops);
+    RecordingSink sink;
+    s.setAcceptAll(true);
+
+    ASSERT_TRUE(s.start(&sink));
+    ASSERT_TRUE(s.stop());
+
+    EXPECT_TRUE(sink.matches.empty());
+    EXPECT_EQ(ops.startCalls, 1);
+    EXPECT_EQ(ops.stopCalls, 1);
+    EXPECT_FALSE(s.isScanning());
+}
+
 TEST(AccessoryScanner, AcceptAllIgnoresAConfiguredUuidFilter)
 {
     // accept-all subsumes any UUID set: the beacon frame must still be reported.

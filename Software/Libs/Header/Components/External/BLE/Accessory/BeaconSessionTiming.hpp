@@ -37,6 +37,19 @@ constexpr bool isBeaconDurationSupported(uint32_t durationMs)
 }
 
 /**
+ * @brief   Whether a bounded session has reached its deadline.
+ * @param   nowMs: current tick count.
+ * @param   deadlineMs: session deadline; 0 means "no deadline".
+ * @retval  'true' at or past the deadline. The comparison is a signed 32-bit
+ *          difference so the 32-bit tick wrap is handled.
+ */
+constexpr bool beaconSessionExpired(uint32_t nowMs, uint32_t deadlineMs)
+{
+    return deadlineMs != 0u &&
+            static_cast<int32_t>(nowMs - deadlineMs) >= 0;
+}
+
+/**
  * @brief   Clamp a session timer so it fires no later than the deadline.
  *
  * The session deadline is compared with a signed 32-bit difference (see

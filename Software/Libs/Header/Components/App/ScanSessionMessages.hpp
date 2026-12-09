@@ -134,15 +134,40 @@ struct EventScanSighting : public MessageBase {
 };
 
 /**
+ * @brief   Whether a scan request came from the app's service process.
+ *
+ * The scan is one shared radio resource, and the end/sighting events are
+ * delivered to the service PID. Whole-app teardown also only reports the
+ * service PID, so a session owned by the GUI (or any other sender) would
+ * outlive its owner and block the radio indefinitely. This is the admission
+ * rule for both RequestScanStart and RequestScanStop, and it is deliberately
+ * a pure predicate so the boundary is host-tested.
+ *
+ * @param   senderPid: PID that sent the message.
+ * @param   servicePid: the app's service PID.
+ */
+constexpr bool isScanSessionRequester(uint32_t senderPid, uint32_t servicePid)
+{
+    return servicePid != 0u && senderPid == servicePid;
+}
+
+/**
  * @brief The scan session ended, for the reason given.
+ *
+ * Sent exactly once per accepted session, including a session that never
+ * delivered a sighting: `sightings == 0` makes "ended with nothing seen"
+ * distinguishable from a still-running session, so an app never waits for
+ * sightings that will not come.
  */
 struct EventScanEnded : public MessageBase {
     EventScanEnded()
         : MessageBase(EVENT_SCAN_ENDED)
         , reason(static_cast<uint8_t>(EndReason::STOPPED))
+        , sightings(0)
     {}
 
-    uint8_t reason;   ///< SDK::Message::Scanner::EndReason
+    uint8_t  reason;     ///< SDK::Message::Scanner::EndReason
+    uint16_t sightings;  ///< sightings delivered to the app; 0 = none
 };
 
 // ABI guards. Sizes assume a 32-bit target (MessageBase is 32 bytes there);
