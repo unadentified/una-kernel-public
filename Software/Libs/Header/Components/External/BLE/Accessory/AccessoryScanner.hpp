@@ -110,6 +110,11 @@ public:
      *          legal for ADV_NONCONN_IND -- is therefore not reported. Seeing
      *          those requires the observation procedure (0xFCA2), which the
      *          vendor library does not currently expose.
+     * @note    Firmware limitation: coprocessor firmware older than ST 3.4.0
+     *          (stack 2.1f) passes no HCI data, so a scan session starts, the
+     *          radio runs, and NO sighting ever arrives. Read the version the
+     *          kernel logs at BLE init (also DeviceInfo's Bluetooth row) before
+     *          blaming the filters.
      */
     void setAcceptAll(bool on) { mAcceptAll = on; }
     bool isAcceptAll() const { return mAcceptAll; }

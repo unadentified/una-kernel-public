@@ -19,6 +19,13 @@
  * observation procedure (0xFCA2), which the vendor library does not expose yet.
  * ACCEPT_ALL therefore means "no service-UUID filter", not "every packet".
  *
+ * FIRMWARE DEPENDENCY: a coprocessor older than ST firmware 3.4.0 (stack 2.1f)
+ * starts the session, keys the radio, and passes NO HCI data -- no sighting
+ * ever arrives, whatever the filters say. 3.4.0 is the first image where data
+ * flows; the kernel logs the version at BLE init and exposes it as DeviceInfo's
+ * Bluetooth row. If a scan starts and stays silent, read that version before
+ * looking anywhere else.
+ *
  * NOTE ON LOCATION: these definitions live in the kernel tree, not in
  * SDK/Libs/Header/SDK/Messages/, because SDK/ is a git submodule in this
  * repository. If this shape is accepted, they should move to the SDK (and their
