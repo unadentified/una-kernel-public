@@ -67,6 +67,12 @@ namespace {
 // FLASH_DISK_USR in the disk layer.
 constexpr uint8_t kUserVolume = 2;
 
+// Coprocessor firmware version text for DeviceInfo::btVersion. DeviceInfo holds
+// pointers, and the GUI keeps them until Settings > Device is opened, so the
+// string must outlive the event; a file-scope buffer does. Written once, from
+// Backend::thread() after BLE comes up.
+char sCoprocessorVersionText[32] {};
+
 // Push the user-configured moderate-intensity HR cutoff into the
 // activity-minute tracker's HR path. The zone-1 upper bound
 // (heartRateZones.thresholds[0], ~50% HRmax) is the WHO lower bound of
@@ -265,6 +271,20 @@ void Backend::thread()
 
         if (!ble.enable()) {
             ble.enable(); // Try again
+        }
+
+        // Surface the coprocessor firmware version where this watch's hardware
+        // info already goes (Settings > Device > Bluetooth, backed by
+        // DeviceInfo::btVersion). It is not decoration: it is the difference
+        // between a scan session that reports sightings and one that silently
+        // sees nothing, because pre-3.4.0 firmware passes no HCI data. The
+        // initial DevInfo above went out before the coprocessor was up, so
+        // re-send it with the version now that it is.
+        Ble::CoprocessorVersion coprocessorVersion;
+        if (ble.getCoprocessorVersion(coprocessorVersion) && coprocessorVersion.valid) {
+            coprocessorVersion.format(sCoprocessorVersionText, sizeof(sCoprocessorVersionText));
+            deviceInfo.btVersion = sCoprocessorVersionText;
+            sendEventToGui(B2GEvent::DevInfo{deviceInfo});
         }
 
         ble.startAdvertising();

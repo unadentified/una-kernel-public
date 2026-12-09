@@ -86,6 +86,12 @@ public:
     virtual bool isAlive() override;
 
     /**
+     * @brief   Coprocessor firmware/stack version read at enable().
+     * @copydoc Interface::IBle::getCoprocessorVersion
+     */
+    virtual bool getCoprocessorVersion(Ble::CoprocessorVersion &version) override;
+
+    /**
      * @brief   Set the device name for BLE advertising.
      * @param   name: The name to be set.
      */

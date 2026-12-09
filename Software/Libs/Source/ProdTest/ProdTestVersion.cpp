@@ -14,6 +14,7 @@
 
 #include "ProdTest/ProdTestVersion.hpp"
 #include "System.hpp"
+#include "ComponentFactory.hpp"
 
 namespace ProdTest
 {
@@ -37,6 +38,19 @@ bool Version::run(StringLogger& slog, CLIParser_t& p, CLIInput_t* input)
     slog.print("Bootloader=%s", boot);
     slog.print("LibC=%s",       libc);
     slog.print("Kernel=%s",     kernel);
+
+    // The BLE coprocessor's own image, when there is one and it has answered.
+    // This is the version that decides whether the controller passes HCI data
+    // to the host at all (>= 3.4.0); see Ble::CoprocessorVersion.
+    ComponentFactory &factory = ComponentFactory::GetInstance();
+    Ble::CoprocessorVersion coprocessorVersion;
+    if (factory.isBlePresent() && factory.getBle().getCoprocessorVersion(coprocessorVersion)
+            && coprocessorVersion.valid) {
+        char text[32] {};
+        coprocessorVersion.format(text, sizeof(text));
+        LOG_INFO("BlueNRG    %s\n", text);
+        slog.print("BlueNRG=%s", text);
+    }
 
     return true;
 }

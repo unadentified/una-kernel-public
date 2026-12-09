@@ -169,7 +169,7 @@ const char* UtilTest::getHelp(ICLICommand_t* cmd)
         "     Internal commands:\n"
         "     exit - exits from this test\n"
         "\n"
-        "   - " CLI_ATTR_CMD_HELP "ID_FIRMWARE_VERSION           " CLI_ATTR_DEF " : outputs bootloader, LibC, and kernel versions\n"
+        "   - " CLI_ATTR_CMD_HELP "ID_FIRMWARE_VERSION           " CLI_ATTR_DEF " : outputs bootloader, LibC, kernel and BlueNRG versions\n"
         "\n"
         "Examples\n"
         "\n"

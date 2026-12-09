@@ -117,7 +117,10 @@ struct DeviceInfo {
     const char *serialNumber = "";  ///< Device serial number for identification.
     const char *swVersion = "";     ///< Software/firmware version information.
     const char *hwVersion = "";     ///< Hardware version or revision information.
-    const char *btVersion = "";     ///< Bluetooth protocol version supported by the device.
+    const char *btVersion = "";     ///< Bluetooth protocol/version info: the BLE
+                                    ///< coprocessor firmware and stack version
+                                    ///< (e.g. "3.4.0 (stack 2.1f)"); see
+                                    ///< Ble::CoprocessorVersion.
     const char *fccId = "";         ///< Federal Communications Commission identifier.
     const char *ce = "";            ///< CE (Conformite Europeenne) marking compliance information.
 };

@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <cstdio>
 
+#include "BleCoprocessorVersion.hpp"
+
 
 namespace Ble
 {
@@ -432,6 +434,20 @@ public:
      * @retval  'true' - chip is responding, 'false' - chip is not responding.
      */
     virtual bool isAlive() = 0;
+
+    /**
+     * @brief   Read the BLE coprocessor's firmware and stack versions.
+     * @param   version: filled on success; 'valid' stays false otherwise.
+     * @retval  'true' if the version was read, 'false' if there is no
+     *          coprocessor or it has not been read yet.
+     * @note    Read-only and side-effect free. Defaults to 'false' so a BLE
+     *          implementation without a coprocessor needs no code for it.
+     */
+    virtual bool getCoprocessorVersion(Ble::CoprocessorVersion &version)
+    {
+        (void) version;
+        return false;
+    }
 
     /**
      * @brief   Set the device name for BLE advertising.

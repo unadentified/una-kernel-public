@@ -335,6 +335,13 @@ bool PeripheralBlueNRG::isAlive()
     return alive;
 }
 
+bool PeripheralBlueNRG::getCoprocessorVersion(Ble::CoprocessorVersion &version)
+{
+    // Cached by CoreBlueNRG::enable(); read-only, no radio access here.
+    version = mCore.getCoprocessorVersion();
+    return version.valid;
+}
+
 void PeripheralBlueNRG::setName(const char* name)
 {
     memset(mName, 0, sizeof(mName));
